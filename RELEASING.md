@@ -1,8 +1,9 @@
 # Releasing
 
-How Puck Around versions, builds, and ships. Mechanical steps only. The lane mirrors
-its sibling projects' — iOS-only, which is all there will be: the `macos`/`all`
-scope in the scripts is inherited machinery, kept so the lane stays a copy.
+How Puck Around versions, builds, and ships. Mechanical steps only. The lane is
+slipway's (`Scripts/slipway/`, settings in `slipway.yml`; its README.md has the
+details), shared with the sibling projects — here it ships one platform, iOS,
+which is all there will be.
 
 ## Branching
 
@@ -45,8 +46,8 @@ this counter does **not** reset when the marketing version changes. If ASC has
 seen build 2, the next accepted upload is build 3 — even across a `0.1.0 →
 0.5.0` bump. The lane enforces this: the next build is always one past the
 highest existing tag (`highest_tagged_build` in
-[Scripts/release-lib.sh](Scripts/release-lib.sh)), never reset by a version
-bump.
+[Scripts/slipway/release-lib.sh](Scripts/slipway/release-lib.sh)), never reset
+by a version bump.
 
 ### When to bump what
 
@@ -72,14 +73,14 @@ One command from a clean, up-to-date release base — `main`, or a version-line
 `release/<minor>.x` branch when patching a shipped version:
 
 ```sh
-make release                 # iOS → App Store Connect (PLATFORM defaults to ios)
+make release                 # iOS → App Store Connect
 make release UPLOAD=0        # everything through export, no ASC upload
 make release-build           # alias for UPLOAD=0
-# (PLATFORM=macos / all exist in the scripts but there is no Mac target)
 ```
 
 `make release` runs a four-step chain (each step its own
-[`Scripts/release-*.sh`](Scripts/); the Makefile wires the order). The pure
+[`Scripts/slipway/release-*.sh`](Scripts/slipway/); `slipway.mk` wires the
+order). The pure
 steps re-derive their inputs from git + `project.yml`, so the only state passed
 between them is the merged commit on the base — no state file:
 
@@ -87,12 +88,10 @@ between them is the merged commit on the base — no state file:
    with `gh`/`xcodegen` available and an **opaque app icon** (ASC silently
    rejects a transparent icon; `make icon` flattens it).
 2. **publish** — the interactive, stateful step. Prompts to bump
-   `MARKETING_VERSION` on **every** release, iOS-only included (blank = keep,
-   `p` = patch, `m` = minor, or type `X.Y.Z`); always bumps the build number to
-   one past the highest tag. The version is shared by every app target, so
-   cutting it from a single-platform release is cutting the project's version —
-   which is intended: a milestone that ships to one platform still moved the
-   project on, and the version string is what a milestone is recorded as.
+   `MARKETING_VERSION` on **every** release (blank = keep, `p` = patch,
+   `m` = minor, or type `X.Y.Z`); always bumps the build number to one past
+   the highest tag. If *Unreleased* is empty but code changed since the last
+   tag, it asks before releasing without notes.
    Stamps the changelog's *Unreleased (next build)* into `### build N` — and
    opens a `## vX.Y.Z` section for it when the version changed, leaving the
    previous heading over the builds it shipped.
@@ -103,12 +102,14 @@ between them is the merged commit on the base — no state file:
    version/build/commit table and the commits since the previous tag.
 4. **distribute** — regenerates the project, archives, exports, and (unless
    `UPLOAD=0`) uploads to App Store Connect via
-   [Scripts/distribute.sh](Scripts/distribute.sh).
+   [Scripts/slipway/distribute.sh](Scripts/slipway/distribute.sh). The export
+   options are written at export time, with the team from `project.yml`.
 
 ### Tags
 
 Every tag MUST be exactly `<prefix>/vMAJOR.MINOR.PATCH-BUILD` — platform
-`<prefix>` is `ios` (the scripts also know `mac`, unused); version is plain SemVer; the suffix is
+`<prefix>` is `ios` (slipway also knows `mac`, unused here); version is plain
+SemVer; the suffix is
 the **build number**, not a beta/rc label:
 
 ```sh
@@ -117,12 +118,13 @@ ios/v0.5.0-3    # iOS, version 0.5.0, build 3
 
 This format is **load-bearing**:
 
-- **Platform prefix required** — inherited from the sibling lane, where a Mac
-  target shares the bundle id; kept so the tooling stays a copy.
+- **Platform prefix required** — the lane is shared with projects where a Mac
+  target ships under the same bundle id.
 - **The suffix is a plain integer build number.** No `-beta.N` / `-rc.N`: the
   lane orders tags with `--sort=-v:refname` and parses `(version, build)` to
   pick the previous release for a changelog (`previous_tag` in
-  [Scripts/release-lib.sh](Scripts/release-lib.sh)); a pre-release suffix
+  [Scripts/slipway/release-lib.sh](Scripts/slipway/release-lib.sh)); a
+  pre-release suffix
   would mis-sort and corrupt that choice.
 
 The **git tags are the source of truth** — immutable pointers to the exact
@@ -156,22 +158,24 @@ no progress file to go stale. Re-enter the chain at the right point:
 
 ## App Store listing & screenshots
 
-The listing lives in the repo, not the ASC UI — same tooling as the siblings
-([Scripts/asc/](Scripts/asc/); both syncs dry-run by default):
+The listing lives in the repo, not the ASC UI — the sync is slipway's, the
+data is here ([Scripts/asc/](Scripts/asc/); both syncs dry-run by default):
 
 - **Text** — [Scripts/asc/listing.json](Scripts/asc/listing.json) is the single
-  source for name / subtitle / description / keywords / URLs. `make asc-listing`
-  diffs it against ASC; `make asc-listing-apply` writes. `whatsNew` is omitted
-  automatically until a released version exists (Apple locks release notes on a
-  first release).
-- **Screenshots** — `make shots PLATFORM=iphone|ipad` walks the capture list in
-  [Scripts/asc/SCREENSHOTS.md](Scripts/asc/SCREENSHOTS.md), capturing into
-  `shots/<platform>/<lang>/`. The tree is **committed** — the store set is
+  source for name / subtitle / description / keywords / what's new / URLs.
+  `make asc-listing` diffs it against ASC; `make asc-listing-apply` writes.
+  Rewrite `whatsNew` for each update before submitting it.
+- **Screenshots** — `make shots PLATFORM=iphone|ipad` walks the capture
+  list in [Scripts/asc/SCREENSHOTS.md](Scripts/asc/SCREENSHOTS.md), capturing
+  into `shots/<platform>/<lang>/`. The tree is **committed** — the store set is
   versioned with the app. `make asc-screenshots` previews the upload;
-  `make asc-screenshots-apply` replaces the sets in store order.
+  `make asc-screenshots-apply` uploads the shots that changed, drops the stale
+  and puts each set in [shots.json](Scripts/asc/shots.json)'s store order
+  (`ALL=1` replaces every shot).
 
 Both reuse the release lane's ASC key (`Scripts/.asc-config`); the runner
-self-manages its Python venv, so there's nothing to install.
+self-manages its Python venv (`~/.venvs/slipway-asc`, shared by every project),
+so there's nothing to install.
 
 ## One-time setup
 

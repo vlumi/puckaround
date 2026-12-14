@@ -56,7 +56,7 @@ targets:
         # "Puckaround" name; only the product the player sees is "Puck Around".
         PRODUCT_NAME: Puck Around
         MARKETING_VERSION: "1.0.0"
-        # 0 = never released; the first `make release` cuts build 1.
+        # The build number: the release lane bumps it past every tag.
         CURRENT_PROJECT_VERSION: "12"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -70,9 +70,10 @@ targets:
         product: PuckaroundKit
     # Stamp the git commit into the bundled Info.plist (GitCommitSHA) so every
     # build self-identifies its source. Runs last, after the plist is copied
-    # into the product; fires on archive too. See Scripts/embed-commit-sha.sh.
+    # into the product; fires on archive too. See
+    # Scripts/slipway/embed-commit-sha.sh.
     postBuildScripts:
-      - script: "\"$SRCROOT/Scripts/embed-commit-sha.sh\""
+      - script: "\"$SRCROOT/Scripts/slipway/embed-commit-sha.sh\""
         name: Embed git commit SHA
         basedOnDependencyAnalysis: false
     # Explicit scheme so XcodeGen writes a SHARED scheme file — without it,

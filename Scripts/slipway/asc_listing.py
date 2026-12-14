@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Sync the App Store listing text from listing.json to App Store Connect —
-app name/subtitle/privacy URL (app-level) and description/keywords/promo/
-what's-new/URLs (per version). Edit listing.json, push with one command,
-never the ASC UI.
+"""Sync the App Store listing text from Scripts/asc/listing.json to App Store
+Connect — app name/subtitle/privacy URL (app-level) and description/keywords/
+promo/what's-new/URLs (per platform version). Edit listing.json, push with one
+command, never the ASC UI.
 
-Dry-run by default; --apply to write. Text only (screenshots: screenshots.py).
+Dry-run by default; --apply to write. Text only (screenshots: asc_screenshots.py).
+Run from the project root, through asc.sh:
 
-  Scripts/asc/listing.py            # dry run: show the diff
-  Scripts/asc/listing.py --apply    # write
-
-Needs: PyJWT + cryptography (see README.md).
+  asc.sh listing            # dry run: show the diff
+  asc.sh listing --apply    # write
 """
 import argparse
 import json
@@ -17,9 +16,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _client import ASC  # noqa: E402
+from asc_client import ASC  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+LISTING = os.path.join("Scripts", "asc", "listing.json")
 
 # ASC attribute keys, in the two localization scopes.
 APPINFO_FIELDS = ["name", "subtitle", "privacyPolicyUrl"]
@@ -62,7 +61,7 @@ def main():
     ap.add_argument("--apply", action="store_true", help="write (default: dry run)")
     args = ap.parse_args()
 
-    doc = json.load(open(os.path.join(HERE, "listing.json")))
+    doc = json.load(open(LISTING))
     asc = ASC()
     apps = asc.get(f"/apps?filter[bundleId]={doc['bundleId']}&limit=1")["data"]
     if not apps:
@@ -72,7 +71,7 @@ def main():
     print(f"== {'APPLYING' if args.apply else 'DRY RUN (--apply to write)'} ==\n")
     changed = 0
 
-    # App-level: name / subtitle / privacy URL.
+    # App-level: name / subtitle / privacy URL, shared across platforms.
     info = asc.get(f"/apps/{app_id}/appInfos")["data"][0]
     for loc in asc.get(f"/appInfos/{info['id']}/appInfoLocalizations?limit=50")["data"]:
         locale = loc["attributes"]["locale"]
@@ -83,7 +82,7 @@ def main():
             asc, "appInfoLocalizations", loc["id"], want, loc["attributes"],
             APPINFO_FIELDS, args.apply, f"appInfo [{locale}]")
 
-    # Version-level: written to EVERY editable version.
+    # Version-level: written to EVERY editable version (iOS + macOS).
     versions = asc.get(f"/apps/{app_id}/appStoreVersions?limit=20")["data"]
     editable = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED",
                 "METADATA_REJECTED", "PENDING_DEVELOPER_RELEASE"}

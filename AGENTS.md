@@ -80,13 +80,14 @@ The load-bearing decisions and their rationale live in
 ```text
 puckaround/
 ├── project.yml                     XcodeGen spec (the iOS app target)
-├── Makefile                        Short targets; run `make` to list them
+├── slipway.yml                     Settings for the shared plumbing in Scripts/slipway
+├── Makefile                        Includes slipway.mk, adds the project's own targets; `make` lists them
 ├── Scripts/                        One job per script; the Makefile wires them
-│     generate.sh                   Regenerates the .xcodeproj (refuses if THIS project is open in Xcode)
-│     build.sh / test.sh / run-ios.sh
-│     embed-commit-sha.sh           Stamps GitCommitSHA into the built Info.plist
-│     release-*.sh, distribute.sh   The release lane (RELEASING.md)
-│     shoot.sh, asc/                App Store screenshots + listing sync (make shots, asc-*)
+│     slipway/                      Pinned copy of slipway: generate/build/test, the release lane
+│                                   (RELEASING.md), the ASC sync, the commit-SHA build phase. Never edited here
+│     run-ios.sh, demo.sh           Launch on a simulator, plain or in demo mode
+│     shoot.sh                      App Store screenshot capture (make shots)
+│     asc/                          What the ASC sync reads (listing.json, shots.json) + the shot list
 ├── Sources/iOS/                    Thin @main app shell (+ generated Info.plist, entitlements)
 ├── Sources/Shared/                 The asset catalog (AppIcon) + an empty app-level String Catalog
 └── Packages/PuckaroundCore/        Swift package — all the code
@@ -134,7 +135,8 @@ change the icon, change the scene and re-run — never hand-edit the PNG.
 ## Build, run, test
 
 Everything is a `make` target so Xcode never has to be opened
-(`make` / `make help` lists them):
+(`make` / `make help` lists them). The shared ones come from slipway (see
+*Plumbing comes from slipway*); the Makefile adds this project's own:
 
 ```sh
 make test              # package logic tests (swift test; no Xcode project needed)
@@ -155,13 +157,11 @@ is the release lane, documented in [RELEASING.md](RELEASING.md).
 ### Lint & format
 
 ```sh
-swiftlint lint --strict                 # style + light correctness (config: .swiftlint.yml)
-swift format lint --strict --recursive --configuration .swift-format \
-  Packages/PuckaroundCore/Sources Packages/PuckaroundCore/Tests Sources
-swift format --in-place --recursive --configuration .swift-format <paths>   # auto-format
+make lint      # SwiftLint (config: .swiftlint.yml) + swift-format, both --strict
+make format    # rewrite sources with swift-format
 ```
 
-CI runs both with `--strict` (warnings fail). **swift-format is the authority
+CI runs the same `make lint` (warnings fail). **swift-format is the authority
 on whitespace/punctuation**; where SwiftLint conflicts (trailing commas, brace
 placement) those SwiftLint rules are disabled rather than fought. Run the
 formatter before committing.
@@ -198,6 +198,25 @@ Branch off `main`, one focused change per PR (details in
 - **BEHIND blocks merge** (branch protection). Merge `origin/main` into the
   branch to catch it up; auto-merge needs required checks, so a base without
   protection falls back to a direct merge after the CI wait.
+
+### Plumbing comes from slipway
+
+The build and release plumbing is shared with the sibling projects through
+[slipway](https://github.com/vlumi/slipway), carried as a pinned copy in
+`Scripts/slipway/` and configured by `slipway.yml`: the release lane, the
+generate/build/test/lint/format/clean targets, the App Store listing and
+screenshot sync, and the commit-SHA build phase. Its README is the reference.
+
+- **Never edit the copy.** CI fails if `Scripts/slipway/` differs from the
+  version it records. A fix or improvement goes into slipway, gets released
+  there, and comes back with `make slipway-update V=vX.Y.Z`.
+- **Puck Around's own plumbing stays here**: running and the demo, screenshot
+  capture (`Scripts/shoot.sh`, `Scripts/asc/organize-shots.py`), the generated
+  icon, and the data the shared scripts read (`Scripts/asc/listing.json`,
+  `Scripts/asc/shots.json`). To extend a slipway target, add a prerequisite in
+  the Makefile; never redefine it.
+- CI, the lint/format configs and the signing/build-setting shape of
+  `project.yml` are still kept like the sibling projects' by hand.
 
 ## Conventions
 
