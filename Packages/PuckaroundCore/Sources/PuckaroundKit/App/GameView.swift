@@ -187,7 +187,7 @@ struct GameView: View {
 
     /// Re-place the board for the current screen and physical device orientation.
     private func relayout(_ size: CGSize) {
-        game.layout(screen: size, turnDegrees: InterfaceTurn.degrees)
+        game.layout(screen: size, turnDegrees: InterfaceTurn.degrees(in: size))
     }
 }
 

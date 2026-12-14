@@ -165,7 +165,7 @@ data is here ([Scripts/asc/](Scripts/asc/); both syncs dry-run by default):
   source for name / subtitle / description / keywords / what's new / URLs.
   `make asc-listing` diffs it against ASC; `make asc-listing-apply` writes.
   Rewrite `whatsNew` for each update before submitting it.
-- **Screenshots** — `make shots PLATFORM=iphone|ipad` walks the capture
+- **Screenshots** — `make shots PLATFORM=iphone|duo|ipad` walks the capture
   list in [Scripts/asc/SCREENSHOTS.md](Scripts/asc/SCREENSHOTS.md), capturing
   into `shots/<platform>/<lang>/`. The tree is **committed** — the store set is
   versioned with the app. `make asc-screenshots` previews the upload;

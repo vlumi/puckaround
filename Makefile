@@ -28,8 +28,12 @@ run-ipad: $(SLIPWAY_XCODEPROJ)  ## Build + launch on an iPad simulator (DEVICE="
 # The demo launchers seed the screenshot stage (names, tournament, boards) in
 # an ephemeral suite — freehand poking without staging or touching real data.
 .PHONY: demo-iphone
-demo-iphone: build-ios  ## Launch the iPhone simulator in demo mode (seeded screenshot state)
+demo-iphone: build-ios  ## Launch the iPhone simulator in demo mode (seeded screenshot state; SCREEN=match|… opens there)
 	@PLATFORM=iphone Scripts/demo.sh
+
+.PHONY: demo-duo
+demo-duo: build-ios  ## Launch the iPhone Duo simulator in demo mode (seeded screenshot state)
+	@PLATFORM=duo Scripts/demo.sh
 
 .PHONY: demo-ipad
 demo-ipad: build-ios  ## Launch the iPad simulator in demo mode (seeded screenshot state)
@@ -37,15 +41,19 @@ demo-ipad: build-ios  ## Launch the iPad simulator in demo mode (seeded screensh
 
 ##@ Screenshots
 ##~ Capture guide, sizes and the shot list: Scripts/asc/SCREENSHOTS.md
-##~ Shoot a set: make shots PLATFORM=iphone|ipad → commit shots/ → make asc-screenshots → -apply
+##~ Shoot a set: make shots PLATFORM=iphone|duo|ipad → commit shots/ → make asc-screenshots → -apply
 
 # `make shots` is the whole capture flow: it launches the app on the
 # right-sized simulator, prompts what to stage, and captures each shot itself,
 # canonically named under shots/<platform>/<lang>/.
+.PHONY: shots-list
+shots-list:  ## Print the shot list and capture order: PLATFORM=iphone|duo|ipad
+	@python3 Scripts/asc/organize-shots.py $${PLATFORM:-iphone} --list
+
 .PHONY: shots
-shots:  ## Guided screenshot capture: PLATFORM=iphone|ipad [LANGS=en] [OUT=shots]
+shots:  ## Guided screenshot capture: PLATFORM=iphone|duo|ipad [LANGS=en] [OUT=shots]
 	@Scripts/shoot.sh
 
 .PHONY: shots-organize
-shots-organize:  ## Rename raw freehand screenshots by capture order: DIR=<folder> PLATFORM=iphone|ipad [LANGS=en]
+shots-organize:  ## Rename raw freehand screenshots by capture order: DIR=<folder> PLATFORM=iphone|duo|ipad [LANGS=en]
 	@python3 Scripts/asc/organize-shots.py $${PLATFORM:-iphone} $(DIR) $(if $(LANGS),--langs=$(LANGS),)

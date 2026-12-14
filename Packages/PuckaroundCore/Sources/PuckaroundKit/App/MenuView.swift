@@ -23,6 +23,8 @@ struct MenuView: View {
         case practice
     }
 
+    @Environment(\.devicePosture) private var devicePosture
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var settingUp: SetupKind?
     @State private var showingSettings = false
     @State private var showingAbout = false
@@ -36,19 +38,7 @@ struct MenuView: View {
                 menu
                 ScrollView(showsIndicators: false) { menu }
             }
-            // The app's own corners: About and Settings, the sibling apps'
-            // pattern — never match settings, which live in New match.
-            VStack {
-                HStack(spacing: 6) {
-                    Spacer()
-                    NeonIconButton(systemName: "info", label: "About") { showingAbout = true }
-                    NeonIconButton(systemName: "gearshape", label: "Settings") {
-                        showingSettings = true
-                    }
-                }
-                Spacer()
-            }
-            .padding(16)
+            utilities
             if let kind = settingUp {
                 NewMatchSheet(
                     initial: setup, practice: kind == .practice,
@@ -71,6 +61,36 @@ struct MenuView: View {
             }
         }
     }
+
+    /// The app's own corner: About and Settings, the sibling apps' pattern —
+    /// never match settings, which live in New match. On an iPhone Duo they
+    /// hang in the system column instead, under its clock.
+    @ViewBuilder private var utilities: some View {
+        if let column = devicePosture.systemColumn, column.holds(Self.utilitiesHeight) {
+            let trailing = (column.side == .right) == (layoutDirection == .leftToRight)
+            VStack(spacing: Self.utilitySpacing) { utilityButtons }
+                .centered(in: column)
+                .padding(.top, column.free.lowerBound)
+                .frame(
+                    maxWidth: .infinity, maxHeight: .infinity,
+                    alignment: trailing ? .topTrailing : .topLeading
+                )
+                .ignoresSafeArea()
+        } else {
+            HStack(spacing: Self.utilitySpacing) { utilityButtons }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(16)
+        }
+    }
+
+    @ViewBuilder private var utilityButtons: some View {
+        NeonIconButton(systemName: "info", label: "About") { showingAbout = true }
+        NeonIconButton(systemName: "gearshape", label: "Settings") { showingSettings = true }
+    }
+
+    private static let utilitySpacing: CGFloat = 6
+    /// The two buttons stacked, as the column must hold them.
+    private static let utilitiesHeight: CGFloat = 2 * 44 + utilitySpacing
 
     /// The wordmark over the mode buttons — the whole front door.
     private var menu: some View {

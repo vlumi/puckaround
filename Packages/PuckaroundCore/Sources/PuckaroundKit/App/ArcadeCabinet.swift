@@ -17,9 +17,9 @@ struct ArcadeAttract: View {
 
     @State private var newName = ""
     @FocusState private var signFocused: Bool
-    /// The turn the table itself follows (0 portrait, ±90 landscape, 180
-    /// upside down) — the panes park over the machine's half in each.
-    @State private var turn: Double = InterfaceTurn.degrees
+    /// Bumped when the device turns without the screen changing size (a flip
+    /// end for end), so the panes re-park.
+    @State private var deviceTurns = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -27,7 +27,7 @@ struct ArcadeAttract: View {
                 // While the pen is out nothing competes with it: no board in
                 // the background, just the field.
                 if pendingScore == nil {
-                    attractPanes(in: geo.size)
+                    attractPanes(in: geo.size).id(deviceTurns)
                 }
                 // The pen demands the middle of the screen, fully solid — and
                 // it leaves the moment a name lands, handing back the field.
@@ -39,7 +39,7 @@ struct ArcadeAttract: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 24)
         }
-        .onDeviceOrientationChange { turn = InterfaceTurn.degrees }
+        .onDeviceOrientationChange { deviceTurns += 1 }
     }
 
     /// The board (and last run) over the MACHINE's half of the table —
@@ -48,6 +48,9 @@ struct ArcadeAttract: View {
     /// touches — the center-ring menu works through them.
     @ViewBuilder
     private func attractPanes(in size: CGSize) -> some View {
+        // The turn the table itself follows (0 portrait, ±90 landscape, 180
+        // upside down) — the panes park over the machine's half in each.
+        let turn = InterfaceTurn.degrees(in: size)
         switch Int(turn) {
         case 90, -90:
             // Landscape: the machine's end is a side half — board-top lands

@@ -16,7 +16,7 @@ Puck Around's screenshot capture.
 make asc-listing               # dry run: what the listing text would change
 make asc-listing-apply         # write it
 
-make shots PLATFORM=iphone     # guided capture into shots/iphone/en/ (ipad too)
+make shots PLATFORM=iphone     # guided capture into shots/iphone/en/ (duo / ipad too)
 make asc-screenshots           # dry run: which shots would upload
 make asc-screenshots-apply     # upload the changed ones, in shots.json's order
 ```
@@ -26,4 +26,5 @@ nothing extra to set up if `make release` already works. Sizes are checked
 before any upload: ASC accepts a wrong-sized image and then fails to process
 it, which blocks submission.
 
-`make shots-organize DIR=<folder>` renames freehand captures by capture order.
+`make shots-organize DIR=<folder>` renames freehand captures by capture order,
+and `make shots-list` prints that order without launching anything.

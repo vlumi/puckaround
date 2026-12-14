@@ -3,14 +3,15 @@
 so you shoot in the listed order, dump the files in one folder, and this names
 them without you having to look at each image.
 
-The order is the SCREENSHOTS.md shot list. The set is the same on iPhone and
-iPad; pass the platform for the filename suffix.
+The order is the SCREENSHOTS.md shot list. The set is the same on every
+platform; pass the platform for the filename suffix.
 
   # print the order to shoot in (do this first):
   Scripts/asc/organize-shots.py iphone --list
 
   # after dumping raw shots into <dir> (sorted by filename = capture order):
   Scripts/asc/organize-shots.py iphone <dir>
+  Scripts/asc/organize-shots.py duo    <dir>
   Scripts/asc/organize-shots.py ipad   <dir>
 
 Sorted by filename ascending — Simulator names captures by timestamp, so
@@ -31,7 +32,7 @@ import os
 import sys
 
 # Canonical shots in capture order (see SCREENSHOTS.md — the recommended STORE
-# order differs; screenshots.py arranges the upload). Each: (name, iphone_only,
+# order differs; shots.json has it). Each: (name, iphone_only,
 # what-to-capture); `iphone_only` skips a shot on iPad (unused today, kept so
 # the machinery matches the sibling's). Every language gets this SAME full
 # set, in that language.
@@ -43,11 +44,12 @@ SHOTS = [
      "A 2v2 match: four mallets in the two team neons, a lane each. The "
      "party shot."),
     ("tournament", False,
-     "Tap Tournament: the demo resumes its seeded bracket (quarterfinals "
-     "played, a semifinal in the books). No staging."),
+     "The demo's seeded bracket (quarterfinals played, a semifinal in the "
+     "books). `make shots` opens it; by hand, tap Tournament. No staging."),
     ("arcade-shelf", False,
      "The arcade shelf: three cabinet cards, icons left, hiscores right — "
-     "the demo's boards come pre-filled. No staging."),
+     "the demo's boards come pre-filled. `make shots` opens it; by hand, tap "
+     "Arcade. No staging."),
     ("brick-wall", False,
      "Brick Wall mid-stage: a part-broken wall, HUD showing stage - score - "
      "lives. Not the faceoff — the puck live, bricks chipped."),
@@ -55,6 +57,30 @@ SHOTS = [
      "Survival with the feed running: three pucks live, mixed shapes, score "
      "climbing."),
 ]
+
+
+# The demo screen each shot opens on (`-puckaround-demo-screen`, see DemoMode),
+# so `make shots` lands there without a tap. The live play is still staged by
+# hand.
+STAGING = {
+    "rally": "match",
+    "doubles": "doubles",
+    "tournament": "tournament",
+    "arcade-shelf": "arcade",
+    "brick-wall": "brick-wall",
+    "survival": "survival",
+}
+
+# The iPhone Duo's set mixes its two screens: open (landscape) where the table
+# lies between two people, folded (portrait) for the rest.
+DUO_POSTURE = {
+    "rally": "open",
+    "doubles": "open",
+    "tournament": "folded",
+    "arcade-shelf": "folded",
+    "brick-wall": "folded",
+    "survival": "open",
+}
 
 
 def shots_for(platform):
@@ -79,9 +105,9 @@ def main():
     flagset = {f.split("=", 1)[0] for f in flags}
     langs = next(
         (f.split("=", 1)[1].split(",") for f in flags if f.startswith("--langs=")), None)
-    if not args or args[0] not in ("iphone", "ipad"):
+    if not args or args[0] not in ("iphone", "duo", "ipad"):
         sys.exit(
-            "usage: organize-shots.py <iphone|ipad> "
+            "usage: organize-shots.py <iphone|duo|ipad> "
             "[<dir> | --list] [--by-mtime] [--langs=en]")
     platform = args[0]
     shots = shots_for(platform)
@@ -89,7 +115,9 @@ def main():
 
     if "--plain" in flagset:  # machine-readable, for Scripts/shoot.sh
         for name, desc in shots:
-            print(f"{name}\t{desc}")
+            # "-" for none: `read` merges empty tab-separated fields.
+            posture = DUO_POSTURE.get(name, "-") if platform == "duo" else "-"
+            print(f"{name}\t{desc}\t{STAGING.get(name, '-')}\t{posture}")
         return
 
     if "--list" in flagset or len(args) < 2:

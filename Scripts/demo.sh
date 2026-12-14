@@ -4,8 +4,11 @@
 # hiscore boards; see PuckaroundKit's DemoMode). The real simulator data is
 # never touched. For App Store screenshots prefer `make shots` (guided,
 # captures for you); this is the bare launcher for freehand poking.
-#   PLATFORM=iphone|ipad   (default iphone)
-#   DEVICE=<name pattern>  override the simulator pick
+#   PLATFORM=iphone|duo|ipad   (default iphone)
+#   DEVICE=<name pattern>      override the simulator pick
+#   SCREEN=<name>              open on a screen instead of the title: match,
+#                              doubles, tournament, arcade, bumper-field,
+#                              brick-wall, survival
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,15 +17,19 @@ BUNDLE="fi.misaki.puckaround"
 
 case "$PLATFORM" in
     iphone) pat="${DEVICE:-iPhone 1[6-9] Pro Max}" ;;
+    duo) pat="${DEVICE:-iPhone Duo}" ;;
     ipad) pat="${DEVICE:-iPad Pro 13-inch}" ;;
-    *) echo "PLATFORM must be iphone | ipad" >&2; exit 2 ;;
+    *) echo "PLATFORM must be iphone | duo | ipad" >&2; exit 2 ;;
 esac
 
-udid=$(xcrun simctl list devices available | grep -E "$pat" \
-    | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | tail -1)
+# A device already booted first — the one DeviceHub shows, for the Duo's posture.
+found=$(xcrun simctl list devices available | grep -E "$pat" || true)
+udid=$({ echo "$found" | grep "(Booted)" || echo "$found"; } \
+    | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}" | tail -1 || true)
 [ -n "$udid" ] || { echo "No simulator matching /$pat/ installed." >&2; exit 1; }
 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
-open -a Simulator
+# Xcode 27 folded the Simulator app into DeviceHub; older Xcodes still have it.
+open -a Simulator 2>/dev/null || open -b com.apple.dt.Devices 2>/dev/null || true
 
 # The pristine marketing status bar, same as `make shots`: 9:41 in the
 # machine's own zone (simctl renders the instant locally and demands the
@@ -40,5 +47,7 @@ app="$(find .build-xcode/Build/Products/Debug-iphonesimulator \
 
 xcrun simctl terminate "$udid" "$BUNDLE" >/dev/null 2>&1 || true
 xcrun simctl install "$udid" "$app"
-xcrun simctl launch "$udid" "$BUNDLE" -puckaround-demo >/dev/null
+# shellcheck disable=SC2086  # the screen arguments are meant to split
+xcrun simctl launch "$udid" "$BUNDLE" -puckaround-demo \
+    ${SCREEN:+-puckaround-demo-screen $SCREEN} >/dev/null
 echo "Demo launched — seeded names, tournament, and boards; nothing persists."

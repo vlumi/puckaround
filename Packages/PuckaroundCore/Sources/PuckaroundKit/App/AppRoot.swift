@@ -6,7 +6,7 @@ import SwiftUI
 /// A game is identified by a seed that also drives any "?" random pick, so the
 /// picked puck and walls hold for that game and re-roll on the next.
 public struct AppRoot: View {
-    @State private var phase: Phase = .menu
+    @State private var phase = Phase.opening
     @AppStorage("puckaround.pointsToWin") private var pointsToWin = 7
     /// Games to win the match — 1 is a single game (the default).
     @AppStorage("puckaround.gamesToWin") private var gamesToWin = 1
@@ -37,11 +37,25 @@ public struct AppRoot: View {
         case practice(seed: UInt64)
         /// The arcade shelf — solo minigames and their boards.
         case arcade
+
+        /// The front door, unless a demo launch staged another screen.
+        static var opening: Phase {
+            switch DemoMode.screen {
+            case .match, .doubles: return .playing(seed: 1)
+            case .tournament: return .tournament
+            case .arcade, .bumperField, .brickWall, .survival: return .arcade
+            case nil: return .menu
+            }
+        }
     }
 
     public init() {}
 
     public var body: some View {
+        screen.tracksDevicePosture()
+    }
+
+    @ViewBuilder private var screen: some View {
         switch phase {
         case .menu:
             MenuView(

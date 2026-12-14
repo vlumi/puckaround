@@ -100,10 +100,15 @@ and format.
 of the board.
 
 **The board follows the phone.** One transform (`BoardPlacement`) owns the fit,
-a turn from the *physical* device orientation (0 upright, ±90 landscape, 180
-upside down), and the world ↔ screen mapping — the renderer draws through it and
-the touch mapping inverts it, so a finger lands where it looks in any hold and
-the bottom goal stays at the button end. Labels counter-turn to face the
+a turn (0 upright, ±90 laid along a wide screen, 180 upside down), and the
+world ↔ screen mapping — the renderer draws through it and the touch mapping
+inverts it, so a finger lands where it looks in any hold. The turn is
+`BoardTurn`'s rule: the screen's shape decides whether the board lies down
+(an unfolded iPhone Duo calls itself upright on a wide screen, and an iPad
+window can be any shape), the device picks the direction it lies, and a
+standing board keeps the bottom goal at the bottom of the interface — turning
+upside down only where the device is held the other way up from an interface
+that didn't follow it, as a phone's won't. Labels counter-turn to face the
 players (side by side in landscape, head-to-head in either portrait — `Seat`);
 the menus are plain SwiftUI and rotate with the interface. The system's rotation
 animation briefly spins the board; suppressing it from the app was proven
