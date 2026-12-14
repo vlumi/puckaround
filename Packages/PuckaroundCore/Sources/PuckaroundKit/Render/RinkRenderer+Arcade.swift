@@ -63,11 +63,17 @@ extension RinkRenderer {
             lineWidth: max(1, 1 * projection.scale), blur: 4 * projection.scale, in: &context)
     }
 
+    /// The shallowest band along the screen's top that still holds the HUD
+    /// row at a readable size, in points.
+    private static let hudBandFloor: CGFloat = 24
+
     /// The arcade HUD, one row facing the player: stage · score · lives. It
-    /// sits in the letterbox band beyond the machine's wall whenever the
-    /// screen has one (portrait always does), off the ice entirely — so it
-    /// never fights the goal glow or the furniture. A board that fills the
-    /// screen (landscape) tucks the row just inside the wall instead. Only
+    /// sits in a letterbox band whenever the screen has one, off the ice
+    /// entirely — so it never fights the goal glow or the furniture: beyond
+    /// the machine's wall on a standing board (portrait always has that band),
+    /// along the top of the screen on a lying one that fills the width (an
+    /// iPad, an unfolded iPhone Duo). A lying board that fills the height
+    /// instead (a phone) tucks the row just inside the machine's wall. Only
     /// during live play: at the faceoff the attract panes own that space.
     static func drawArcadeHUD(
         _ scene: RinkScene, projection: Projection, screen: CGSize,
@@ -76,16 +82,24 @@ extension RinkRenderer {
         guard let run = scene.arcade, !scene.rink.isFaceoff else { return }
         let rect = projection.rect
         let scale = projection.scale
-        // Board space has its origin at the screen center, so the room beyond
-        // the top wall is minY + half the screen (valid at turn 0/180 — the
-        // turns that letterbox).
-        let margin = rect.minY + screen.height / 2
-        let inBand = Int(abs(scene.placement.turn.degrees)) % 180 == 0 && margin > 7 * scale
-        let rowCenter = inBand ? rect.minY - margin / 2 : rect.minY + 8 * scale
         let seat = Seat(side: .bottom, boardTurn: scene.placement.turn)
+        let lying = Int(abs(scene.placement.turn.degrees)) % 180 == 90
+        // Board space has its origin at the screen center, so the room beyond
+        // a wall is its (negative) coordinate plus half the screen: the top
+        // wall on a standing board, a side wall — the screen's top — on a
+        // lying one.
+        let margin = (lying ? rect.minX : rect.minY) + screen.height / 2
+        let inBand = margin > (lying ? Self.hudBandFloor : 7 * scale)
         var ctx = context
-        ctx.translateBy(x: rect.midX, y: rowCenter)
-        ctx.rotate(by: seat.labelAngle)
+        if inBand, lying {
+            // The label angle undoes the board's turn, leaving screen axes.
+            ctx.rotate(by: seat.labelAngle)
+            ctx.translateBy(x: 0, y: (margin - screen.height) / 2)
+        } else {
+            ctx.translateBy(
+                x: rect.midX, y: inBand ? rect.minY - margin / 2 : rect.minY + 8 * scale)
+            ctx.rotate(by: seat.labelAngle)
+        }
         let fontSize = inBand ? min(8 * scale, margin * 0.6) : 7 * scale
         let text = ctx.resolve(
             Text(verbatim: "\(run.score)")
@@ -98,12 +112,15 @@ extension RinkRenderer {
         if !scene.rink.table.stages.isEmpty {
             let stage = ctx.resolve(
                 Text("Stage \(scene.rink.wallLevel + 1)", bundle: .module)
-                    .font(.system(size: 4.5 * scale, weight: .bold, design: .rounded)))
+                    .font(
+                        .system(
+                            size: min(4.5 * scale, fontSize * 0.75), weight: .bold,
+                            design: .rounded)))
             ctx.draw(
                 colored(stage, line.opacity(0.7)), at: CGPoint(x: -30 * scale, y: 0),
                 anchor: .center)
         }
-        let r = 1.8 * scale
+        let r = min(1.8 * scale, fontSize * 0.3)
         let gap = 5.5 * scale
         let span = CGFloat(max(0, run.lives - 1)) * gap
         for life in 0..<max(0, run.lives) {
