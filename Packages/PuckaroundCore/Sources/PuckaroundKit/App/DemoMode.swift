@@ -22,6 +22,24 @@ public enum DemoMode {
 
     private static let suite = "fi.misaki.puckaround.demo"
 
+    /// Where a demo launch opens (`-puckaround-demo-screen <name>`), so a
+    /// capture needs no tap to get there. Live play is still staged by hand.
+    enum Screen: String {
+        case match, doubles, tournament, arcade, survival
+        case bumperField = "bumper-field"
+        case brickWall = "brick-wall"
+    }
+
+    /// The opening screen this launch asked for; nil outside demo mode.
+    static let screen: Screen? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-puckaround-demo"),
+            let flag = arguments.firstIndex(of: "-puckaround-demo-screen"),
+            arguments.indices.contains(flag + 1)
+        else { return nil }
+        return Screen(rawValue: arguments[flag + 1])
+    }()
+
     /// The cast: eight arcade handles, hash-picked so every one auto-assigns
     /// a DIFFERENT neon — boards and brackets light up the whole wardrobe.
     static let cast = ["Glitch", "Synth", "Volt", "Zero", "Echo", "Neon", "Rez", "Pixel"]
@@ -35,6 +53,10 @@ public enum DemoMode {
         store.set(board(bumperField), forKey: "puckaround.hiscores.bumperField")
         store.set(board(brickWall), forKey: "puckaround.hiscores.brickWall")
         store.set(board(survival), forKey: "puckaround.hiscores.survival")
+        if screen == .doubles {
+            store.set(2, forKey: "puckaround.bottomHands")
+            store.set(2, forKey: "puckaround.topHands")
+        }
     }
 
     /// A bracket one match from the final: quarterfinals played, one

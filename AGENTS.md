@@ -44,8 +44,10 @@ describing intent as fact otherwise.
   people sharing one handheld screen. `PuckaroundKit` still *compiles* on
   macOS 14, because `swift test` runs on the Mac — UIKit-only code sits behind
   `#if os(iOS)`.
-- **Toolchain:** Xcode 26 / Swift 6 toolchain (Swift 5 language mode),
-  **XcodeGen** (`.xcodeproj` generated, gitignored, never committed). The team
+- **Toolchain:** Xcode 27.1+ / Swift 6 toolchain (Swift 5 language mode),
+  **XcodeGen** (`.xcodeproj` generated, gitignored, never committed). The
+  iPhone Duo layout uses iOS 27.1 APIs behind `#available`, so the deployment
+  floor stays iOS 16 while the SDK floor is 27.1 (CI runs Xcode 27.2). The team
   ID IS committed in `project.yml` (it's not a secret, and the release lane's
   headless automatic signing needs it); certs/profiles are fetched by
   `-allowProvisioningUpdates`.
@@ -80,13 +82,14 @@ The load-bearing decisions and their rationale live in
 ```text
 puckaround/
 ├── project.yml                     XcodeGen spec (the iOS app target)
-├── Makefile                        Short targets; run `make` to list them
+├── slipway.yml                     Settings for the shared plumbing in Scripts/slipway
+├── Makefile                        Includes slipway.mk, adds the project's own targets; `make` lists them
 ├── Scripts/                        One job per script; the Makefile wires them
-│     generate.sh                   Regenerates the .xcodeproj (refuses if THIS project is open in Xcode)
-│     build.sh / test.sh / run-ios.sh
-│     embed-commit-sha.sh           Stamps GitCommitSHA into the built Info.plist
-│     release-*.sh, distribute.sh   The release lane (RELEASING.md)
-│     shoot.sh, asc/                App Store screenshots + listing sync (make shots, asc-*)
+│     slipway/                      Pinned copy of slipway: generate/build/test, the release lane
+│                                   (RELEASING.md), the ASC sync, the commit-SHA build phase. Never edited here
+│     run-ios.sh, demo.sh           Launch on a simulator, plain or in demo mode
+│     shoot.sh, duo-posture.sh      App Store screenshot capture (make shots); folds the iPhone Duo simulator
+│     asc/                          What the ASC sync reads (listing.json, shots.json) + the shot list
 ├── Sources/iOS/                    Thin @main app shell (+ generated Info.plist, entitlements)
 ├── Sources/Shared/                 The asset catalog (AppIcon) + an empty app-level String Catalog
 └── Packages/PuckaroundCore/        Swift package — all the code
@@ -95,7 +98,7 @@ puckaround/
     │   ├── Sim/                    Rink (+Physics, +Furniture) the air-hockey sim, Puck, Mallet,
     │   │                           PolygonCollision (shaped pucks), GameSession, SideWalls
     │   ├── Table/                  Playfield (+ TableStage/Bumper/Brick/PuckFeed) + Goal geometry,
-    │   │                           Table (Side/Lane/MalletSlot/Format), PuckShape
+    │   │                           Table (Side/Lane/MalletSlot/Format), PuckShape, BoardTurn
     │   ├── Input/                  SeatInput + ControlSource, SeatZones, MalletControlSource,
     │   │                           PatternControlSource (the practice machine)
     │   ├── Arcade/                 ScoreAttack (one run's score & lives), Hiscores (the ten-line board)
@@ -108,7 +111,7 @@ puckaround/
     │   │                           BracketSheet + PlayerPool/PoolManager/NameEntry (the couch and its
     │   │                           names), ArcadeView + ArcadeSpec + ArcadeCabinet (the arcade),
     │   │                           SettingsSheet + AboutSheet (the gear and the i), InterfaceTurn,
-    │   │                           NeonUI, Compat (iOS 16 wrappers)
+    │   │                           DevicePosture (the iPhone Duo's column), NeonUI, Compat (iOS 16 wrappers)
     │   ├── Feedback/               Haptics + SoundEngine — procedural, off the sim's GameEvent stream
     │   ├── Input/                  TouchRouting — every finger, id-tagged, to the control source
     │   ├── Render/                 RinkRenderer (+Puck/+Faceoff/+Score/+Arcade, Canvas), RinkScene,
@@ -134,7 +137,8 @@ change the icon, change the scene and re-run — never hand-edit the PNG.
 ## Build, run, test
 
 Everything is a `make` target so Xcode never has to be opened
-(`make` / `make help` lists them):
+(`make` / `make help` lists them). The shared ones come from slipway (see
+*Plumbing comes from slipway*); the Makefile adds this project's own:
 
 ```sh
 make test              # package logic tests (swift test; no Xcode project needed)
@@ -143,6 +147,7 @@ make format            # rewrite sources with swift-format
 make build-ios         # generate the project if stale, build the app for the simulator (unsigned)
 make run-iphone        # build + install + launch on an iPhone simulator (DEVICE="SE" to pick)
 make run-ipad          # same, iPad (DEVICE="Air")
+make demo-duo          # demo mode on the iPhone Duo simulator (demo-iphone / demo-ipad too)
 make icon              # regenerate the app icon PNG from AppIconScene
 make generate          # regenerate Puckaround.xcodeproj from project.yml (only if stale)
 make clean             # remove the generated project + build output
@@ -155,13 +160,11 @@ is the release lane, documented in [RELEASING.md](RELEASING.md).
 ### Lint & format
 
 ```sh
-swiftlint lint --strict                 # style + light correctness (config: .swiftlint.yml)
-swift format lint --strict --recursive --configuration .swift-format \
-  Packages/PuckaroundCore/Sources Packages/PuckaroundCore/Tests Sources
-swift format --in-place --recursive --configuration .swift-format <paths>   # auto-format
+make lint      # SwiftLint (config: .swiftlint.yml) + swift-format, both --strict
+make format    # rewrite sources with swift-format
 ```
 
-CI runs both with `--strict` (warnings fail). **swift-format is the authority
+CI runs the same `make lint` (warnings fail). **swift-format is the authority
 on whitespace/punctuation**; where SwiftLint conflicts (trailing commas, brace
 placement) those SwiftLint rules are disabled rather than fought. Run the
 formatter before committing.
@@ -199,6 +202,25 @@ Branch off `main`, one focused change per PR (details in
   branch to catch it up; auto-merge needs required checks, so a base without
   protection falls back to a direct merge after the CI wait.
 
+### Plumbing comes from slipway
+
+The build and release plumbing is shared with the sibling projects through
+[slipway](https://github.com/vlumi/slipway), carried as a pinned copy in
+`Scripts/slipway/` and configured by `slipway.yml`: the release lane, the
+generate/build/test/lint/format/clean targets, the App Store listing and
+screenshot sync, and the commit-SHA build phase. Its README is the reference.
+
+- **Never edit the copy.** CI fails if `Scripts/slipway/` differs from the
+  version it records. A fix or improvement goes into slipway, gets released
+  there, and comes back with `make slipway-update V=vX.Y.Z`.
+- **Puck Around's own plumbing stays here**: running and the demo, screenshot
+  capture (`Scripts/shoot.sh`, `Scripts/asc/organize-shots.py`), the generated
+  icon, and the data the shared scripts read (`Scripts/asc/listing.json`,
+  `Scripts/asc/shots.json`). To extend a slipway target, add a prerequisite in
+  the Makefile; never redefine it.
+- CI, the lint/format configs and the signing/build-setting shape of
+  `project.yml` are still kept like the sibling projects' by hand.
+
 ## Conventions
 
 - **Comments minimal:** explain only what isn't obvious from the code. No
@@ -231,6 +253,29 @@ patterns, both in `PuckaroundKit/App/Compat.swift`:
   `defersEdgeSwipes(_:)` are no-ops off iOS, so views stay free of `#if`.
   UIKit-only *code* (touch capture) sits in an `#if os(iOS)` block with a
   fallback that keeps the macOS test build compiling.
+
+### iPhone Duo
+
+Built with the iOS 27 SDK, the Duo runs the app at its own size, folded and
+unfolded, not in compatibility mode. Two things are its own:
+
+- **The board goes by the screen, not the device.** Unfolded, the Duo reports
+  its device orientation a quarter turn off its interface (opened like a book
+  it calls itself upright on a wide screen), so `BoardTurn` lets the screen's
+  shape decide whether the board lies down and reads the device only for which
+  way up. The rule is pure and lives in Core, tested; `InterfaceTurn` feeds it.
+- **The system column holds the title's corner buttons.** In most postures the
+  Duo keeps a column beside the safe area for its clock and camera — ordinary
+  screen apart from those occlusions (UIKit's reserved regions report them).
+  On the title, About and Settings hang there under the clock, lined up on it.
+  Unfolded portrait has no column and keeps them in the corner. Gated on a
+  hinge (`UIHingeInteraction`), not on inset size: other iPhones' landscape
+  insets carry occlusions too. `App/DevicePosture` is copied from Lattice
+  Five's; its iOS 27.1 APIs sit behind `#available`.
+
+The table itself stays inside the safe area: with the status bar hidden the
+unfolded screen has no column at all, and the folded one still reserves the
+camera's corner. Sheets are centered cards and need nothing.
 
 ### String catalogs (`.xcstrings`)
 

@@ -7,7 +7,7 @@ file just points you there so it's easy to find.
 
 Quick orientation:
 
-- **Build & run / tests:** see [AGENTS.md](AGENTS.md). In short: Xcode 26 and
+- **Build & run / tests:** see [AGENTS.md](AGENTS.md). In short: Xcode 27.1+ and
   XcodeGen; `make test` runs the logic tests, `make run-iphone` /
   `make run-ipad` build and launch in a simulator.
 - **Architecture / why things are the way they are:**

@@ -128,7 +128,7 @@ struct ArcadeView: View {
     @AppStorage("puckaround.hiscores.brickWall") private var brickBoard = Data()
     @AppStorage("puckaround.hiscores.survival") private var survivalBoard = Data()
     @AppStorage("puckaround.playerNames") private var savedPool = Data()
-    @State private var stage = Stage.index
+    @State private var stage = Stage.opening
     /// The remembered-names manager, over the shelf — the boards sign with
     /// these names, so the pool is tendable right where it's read.
     @State private var showingNames = false
@@ -142,6 +142,16 @@ struct ArcadeView: View {
     private enum Stage: Equatable {
         case index
         case playing(ArcadeMachine, seed: UInt64)
+
+        /// The shelf, unless a demo launch staged a cabinet.
+        static var opening: Stage {
+            switch DemoMode.screen {
+            case .bumperField: return .playing(ArcadeSpec.bumperField, seed: 1)
+            case .brickWall: return .playing(ArcadeSpec.brickWall, seed: 1)
+            case .survival: return .playing(ArcadeSpec.survival, seed: 1)
+            default: return .index
+            }
+        }
     }
 
     var body: some View {

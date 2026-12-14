@@ -1,33 +1,30 @@
-# App Store Connect tooling
+# App Store Connect data
 
-Manage the App Store listing from the repo instead of the ASC UI. Two syncs,
-both dry-run by default:
+The listing text and the screenshots go to App Store Connect from this repo,
+never typed into the ASC web UI. The sync itself is slipway's
+(`Scripts/slipway/`, see its README.md); this folder holds what it reads, plus
+Puck Around's screenshot capture.
 
-- **Listing text** — [listing.json](listing.json) is the single source of
-  truth for name, subtitle, description, keywords, promo text, and URLs. Edit
-  it here, never in ASC.
-- **Screenshots** — [screenshots.py](screenshots.py) uploads the captured
-  `shots/` tree (see [SCREENSHOTS.md](SCREENSHOTS.md)) into the store sets, in
-  store order, replacing what's there.
-
-## Setup (none)
-
-[run.sh](run.sh) self-manages a Python venv at `~/.venvs/puckaround-asc`
-(deps in [requirements.txt](requirements.txt)) — the Makefile targets are the
-whole interface. Credentials reuse the release lane's: `Scripts/.asc-config`
-(Key ID + Issuer ID) with the `.p8` in `~/.appstoreconnect/private_keys/` —
-nothing new to set up.
-
-## Use
+- `listing.json` — the listing text: name, subtitle, description, keywords,
+  what's new, URLs.
+- `shots.json` — the App Store carousel order.
+- `SCREENSHOTS.md` — the shot list, how to stage each shot, and the sizes.
+- `organize-shots.py` — the shot list in capture order, for `make shots` and
+  for renaming freehand captures.
 
 ```sh
-make asc-listing              # dry run: diff listing.json against ASC
-make asc-listing-apply        # write
+make asc-listing               # dry run: what the listing text would change
+make asc-listing-apply         # write it
 
-make shots PLATFORM=iphone    # guided capture → shots/iphone/en/…
-make asc-screenshots          # dry run: what the shots/ tree would upload
-make asc-screenshots-apply    # replace + upload
+make shots PLATFORM=iphone     # guided capture into shots/iphone/en/ (duo / ipad too)
+make asc-screenshots           # dry run: which shots would upload
+make asc-screenshots-apply     # upload the changed ones, in shots.json's order
 ```
 
-`whatsNew` is omitted automatically until the app has a released version —
-Apple locks release notes on a first release.
+Credentials come from the release lane's `Scripts/.asc-config`, so there's
+nothing extra to set up if `make release` already works. Sizes are checked
+before any upload: ASC accepts a wrong-sized image and then fails to process
+it, which blocks submission.
+
+`make shots-organize DIR=<folder>` renames freehand captures by capture order,
+and `make shots-list` prints that order without launching anything.
