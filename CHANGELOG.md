@@ -15,6 +15,7 @@ The `## vX.Y.Z` heading is written by the release lane too, whenever a release c
 ### Unreleased (next build)
 
 - **Made for iPhone Duo.** The table fills the screen folded and unfolded — open it flat and the rink lies the long way between you, turn it and the rink stands up. On the title screen, About and Settings move into the strip beside the clock.
+- **The arcade keeps its score in sight on a wide table.** On a screen the lying rink fills side to side — an iPad on its side, an unfolded iPhone Duo — the score sat on the machine's goal and the lives fell off the edge; stage, score and lives now run along the top of the screen there.
 - **The table always stands the right way up.** An iPad held upside down, or a window dragged into a shape that doesn't match the way the device is turned, could leave the rink lying across the screen or the solo mallet at the far end; the rink now goes by the screen it's on.
 
 ### build 12 — 2026-09-03
