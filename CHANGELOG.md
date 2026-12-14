@@ -10,13 +10,17 @@ The `## vX.Y.Z` heading is written by the release lane too, whenever a release c
 
 **One bullet, one line — no hard wrapping.** Editors soft-wrap and rendered Markdown ignores the line breaks, while hard wraps make an edited entry re-flow into a diff nobody can read. **Order the unreleased list by what a player notices**, not by merge order, and fold entries that tell one story into one bullet.
 
-## v1.0.0
+## v1.0.1
 
 ### Unreleased (next build)
+
+### build 13 — 2026-12-14
 
 - **Made for iPhone Duo.** The table fills the screen folded and unfolded — open it flat and the rink lies the long way between you, turn it and the rink stands up. On the title screen, About and Settings move into the strip beside the clock.
 - **The arcade keeps its score in sight on a wide table.** On a screen the lying rink fills side to side — an iPad on its side, an unfolded iPhone Duo — the score sat on the machine's goal and the lives fell off the edge; stage, score and lives now run along the top of the screen there.
 - **The table always stands the right way up.** An iPad held upside down, or a window dragged into a shape that doesn't match the way the device is turned, could leave the rink lying across the screen or the solo mallet at the far end; the rink now goes by the screen it's on.
+
+## v1.0.0
 
 ### build 12 — 2026-09-03
 
